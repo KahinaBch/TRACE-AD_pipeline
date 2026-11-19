@@ -43,7 +43,7 @@ process PHASE {
          gt=${query} \\
          map=${genetic_map} \\
          out=${prefix}_phased \\
-         nthreads=${task.cpus}
+         nthreads=1    # test for reproducibility
     """
 }
 
