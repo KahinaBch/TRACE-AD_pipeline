@@ -48,9 +48,10 @@ ${proteins}
                                               ancestry of each haplotype at each target variant
       <cohort>_<chr>_flare.model              FLARE model parameters
       <cohort>_<chr>_pca.eigenvec/.eigenval   PCA of the cohort on this chromosome
-      figures/                                confusion matrix local vs global ancestry and PCA
-                                              coloured by local ancestry, per variant; PCA
-                                              coloured by global ancestry (.png and .pdf)
+      figures/                                per variant: confusion matrix local vs global
+                                              ancestry, PCA coloured by local ancestry and by
+                                              haplotype-ancestry pair; PCA coloured by global
+                                              ancestry (.png and .pdf)
       sanity_report.txt, run_report.txt       input checks, versions, how each variant was resolved
 
     Optional:

@@ -72,7 +72,8 @@ process PLOTS {
     export MPLCONFIGDIR=\$PWD/.matplotlib
     plot_ancestry.py --global ${global_anc} --local ${local_table} \\
       --eigenvec ${eigenvec} --eigenval ${eigenval} \\
-      --cohort ${params.cohort} --protein ${params.protein} --chrom ${chrom} --notes plots_notes.tsv
+      --cohort ${params.cohort} --protein ${params.protein} --chrom ${chrom} \\
+      --maf ${params.pca_maf} --notes plots_notes.tsv
     """
 }
 
