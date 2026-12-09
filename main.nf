@@ -4,7 +4,8 @@
  *
  *   nextflow run . --vcf cohort.vcf.gz --cohort ADNI --protein TREM2 -profile snellius
  *     -> results_ADNI_TREM2/  global ancestry, local ancestry at the protein's
- *                             variants, FLARE model, run report
+ *                             variants, FLARE model, PCA, figures, run report
+ *                             (participants numbered 1..N in input VCF order)
  * Helpers:
  *   --mode plink_to_vcf --bfile path/to/prefix [--chrom 6] [--out name]
  *   --mode fix_strands  --vcf cohort.vcf.gz --protein TREM2 [--out name.vcf.gz]
@@ -12,8 +13,8 @@
 
 include { INDEX_VCF; INDEX_VCF as INDEX_EXPORT; SANITY_CHECK } from './modules/checks'
 include { INDEX_PANEL }                                        from './modules/references'
-include { PREPARE; PHASE; CHECK_PHASED; FLARE }                from './modules/ancestry'
-include { EXTRACT_LOCAL; REPORT }                              from './modules/results'
+include { PREPARE; PSEUDONYMISE; PHASE; CHECK_PHASED; FLARE }  from './modules/ancestry'
+include { EXTRACT_LOCAL; PCA; PLOTS; REPORT }                  from './modules/results'
 include { PLINK_TO_VCF; FIX_STRANDS }                          from './modules/helpers'
 
 def helpMessage() {
@@ -40,17 +41,25 @@ def helpMessage() {
 ${proteins}
 
     Output: <outdir>/results_<cohort>_<protein>/
+      Participants are numbered 1..N in the order of the input VCF (participant k =
+      k-th sample of 'bcftools query -l'); no original ID is written anywhere.
       <cohort>_<chr>_flare.global.anc.gz      global ancestry per participant (FLARE)
       <cohort>_<protein>.local_ancestry.tsv   one row per participant: allele and local
                                               ancestry of each haplotype at each target variant
       <cohort>_<chr>_flare.model              FLARE model parameters
+      <cohort>_<chr>_pca.eigenvec/.eigenval   PCA of the cohort on this chromosome
+      figures/                                confusion matrix local vs global ancestry and PCA
+                                              coloured by local ancestry, per variant; PCA
+                                              coloured by global ancestry (.png and .pdf)
       sanity_report.txt, run_report.txt       input checks, versions, how each variant was resolved
 
     Optional:
       --outdir DIR              where results_<cohort>_<protein>/ is written (default: .)
       --ref_dir DIR             cache for the phased reference panel (default: ./trace_ad_references)
       --ignore_flips            continue even if the sanity check finds strand flips
-      --threads N               CPUs for phasing and FLARE (default: ${params.threads})
+      --n_pcs N                 principal components computed (default: ${params.n_pcs})
+      --pca_maf X               minimum allele frequency of SNPs in the PCA (default: ${params.pca_maf})
+      --threads N               CPUs for phasing, FLARE and PCA (default: ${params.threads})
       --beagle_mem_gb N / --flare_mem_gb N   Java memory (default: ${params.beagle_mem_gb} / ${params.flare_mem_gb})
       --flare_jar / --beagle_jar PATH        use a local jar instead of downloading it
 
@@ -126,11 +135,15 @@ workflow RUN {
     sanity = SANITY_CHECK(input, panel, targets, chrom)
 
     PREPARE(sanity.map { report -> checkSanity(report) }, input, panel, file(params.contigs), chrom, prefix)
-    PHASE(PREPARE.out, gmap, file(params.beagle_jar), prefix)
+    PSEUDONYMISE(PREPARE.out, prefix)
+    PHASE(PSEUDONYMISE.out, gmap, file(params.beagle_jar), prefix)
     CHECK_PHASED(PHASE.out.vcf, chrom)
     FLARE(CHECK_PHASED.out, file(params.sample_map), gmap, file(params.flare_jar), prefix)
     EXTRACT_LOCAL(CHECK_PHASED.out, FLARE.out.anc, targets, chrom)
-    REPORT(sanity, EXTRACT_LOCAL.out.notes, PHASE.out.log, FLARE.out.log, chrom, source.name)
+    PCA(CHECK_PHASED.out, prefix)
+    PLOTS(FLARE.out.global, EXTRACT_LOCAL.out.table, PCA.out.pcs, chrom)
+    REPORT(sanity, EXTRACT_LOCAL.out.notes, PCA.out.notes, PLOTS.out.notes,
+           PHASE.out.log, FLARE.out.log, chrom, source.name)
 }
 
 workflow PLINK2VCF {

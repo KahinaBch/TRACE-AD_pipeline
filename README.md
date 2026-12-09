@@ -23,7 +23,7 @@ curl -s https://get.nextflow.io | bash
 
 Use `test,singularity` or `test,docker` depending on you container engine. 
 It takes a few minutes on built-in synthetic data. **It works if** it finishes without error and
-`pipeline_test/results_TEST_APOE/` contains 5 files (see results Section).
+`pipeline_test/results_TEST_APOE/` contains 7 files and a `figures/` folder with 10 figures (see results Section).
 
 To find your container engine, check which of these commands works on the machine where
 you run the pipeline, and use the first one that does:
@@ -88,10 +88,17 @@ In `results_ADNI_TREM2/`:
 
 | File | Content |
 |---|---|
-| `ADNI_6_flare.global.anc.gz` | global ancestry of each participant (proportion per region) |
+| `ADNI_6_flare.global.anc.gz` | global ancestry of each participant (proportion per region, averaged over chr6 only) |
 | `ADNI_TREM2.local_ancestry.tsv` | for each participant and each variant: the allele and local ancestry of both haplotypes |
 | `ADNI_6_flare.model` | FLARE model parameters |
-| `sanity_report.txt`, `run_report.txt` | input checks, versions, notes on each variant |
+| `ADNI_6_pca.eigenvec`, `ADNI_6_pca.eigenval` | PCA of the cohort on chr6 (10 PCs) |
+| `figures/` | for each variant: local vs global ancestry confusion matrix, and PCA coloured by local ancestry; PCA coloured by global ancestry (`.png` and `.pdf`) |
+| `sanity_report.txt`, `run_report.txt` | input checks, versions, notes on each variant, PCA and agreement summary |
+
+**Participant IDs are not in the results.** Participants are numbered 1 to N in the order
+of your input VCF, the same numbers in every file. To link a number back to your own IDs,
+list the samples of your input: participant 5 is the 5th line of `bcftools query -l cohort.vcf.gz`.
+No key file is written.
 
 ## Additionally: If the pipeline stops
 

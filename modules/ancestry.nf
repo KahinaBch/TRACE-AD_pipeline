@@ -21,6 +21,30 @@ process PREPARE {
     """
 }
 
+// 1b. Replace participant IDs by 1..N, in the order of the input VCF, before
+//     anything that ends up in the results: phasing, FLARE, the PCA and the
+//     figures only ever see these numbers. No key is written: participant k is
+//     the k-th sample of the input VCF (bcftools query -l cohort.vcf.gz); every
+//     later step keeps the sample order.
+process PSEUDONYMISE {
+    label 'bcftools'
+
+    input:
+    tuple path(query), path(ref)
+    val prefix
+
+    output:
+    tuple path("${prefix}_query_ids.vcf.gz"), path(ref, includeInputs: true)
+
+    script:
+    """
+    seq 1 \$(bcftools query -l ${query} | wc -l) > new_ids.txt
+    bcftools reheader -s new_ids.txt -o ${prefix}_query_ids.vcf.gz ${query}
+    bcftools query -l ${prefix}_query_ids.vcf.gz | cmp -s - new_ids.txt \\
+      || { echo "ERROR: replacing participant IDs by numbers failed" >&2; exit 1; }
+    """
+}
+
 // 2. Phase the cohort against the reference subset with Beagle 5.2
 //    (same java command as the former sample_preparation/phasing_flare.sh).
 process PHASE {

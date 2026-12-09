@@ -19,11 +19,19 @@ def main():
     ap.add_argument("--panel", required=True)
     ap.add_argument("--sanity", required=True)
     ap.add_argument("--notes", required=True)
+    ap.add_argument("--pca-notes", required=True)
+    ap.add_argument("--plots-notes", required=True)
     ap.add_argument("--beagle-log", required=True)
     ap.add_argument("--flare-log", required=True)
     ap.add_argument("--pipeline-version", default="unknown")
     ap.add_argument("--out", default="run_report.txt")
     args = ap.parse_args()
+
+    pca = {k: v.strip() for k, v in (l.rstrip("\n").split("\t") for l in open(args.pca_notes) if l.strip())}
+    eigen = [float(v) for k, v in pca.items() if k.endswith("_eigenvalue")]
+    pca_lines = [f"{k}: {v}" for k, v in pca.items() if not k.endswith("_eigenvalue")]
+    pca_lines += [f"PC{i} eigenvalue: {v:.3f} ({100 * v / sum(eigen):.1f}% of the top {len(eigen)} PCs)"
+                  for i, v in enumerate(eigen[:2], 1)]
 
     sections = [
         f"TRACE-AD local ancestry pipeline -- {args.cohort} / {args.protein} (chr{args.chrom})",
@@ -46,6 +54,17 @@ def main():
         "",
         "== target variants (local ancestry file)",
         open(args.notes).read().rstrip(),
+        "",
+        "== participant IDs",
+        "Replaced by 1..N before phasing, in the order of the input VCF: participant k is the",
+        "k-th sample listed by 'bcftools query -l <input>'. No original ID is in the results,",
+        "and no key is written.",
+        "",
+        f"== PCA (chr{args.chrom}, this cohort only)",
+        *pca_lines,
+        "",
+        "== local vs global ancestry (figures/)",
+        open(args.plots_notes).read().rstrip(),
     ]
     open(args.out, "w").write("\n".join(sections) + "\n")
 
