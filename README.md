@@ -100,6 +100,8 @@ of your input VCF, the same numbers in every file. To link a number back to your
 list the samples of your input: participant 5 is the 5th line of `bcftools query -l cohort.vcf.gz`.
 No key file is written.
 
+How the PCA and each figure are made: see the [wiki](https://github.com/KahinaBch/TRACE-AD_pipeline/wiki/Results-and-figures).
+
 ## Additionally: If the pipeline stops
 
 It prints the reason and what to do. The three common cases:
