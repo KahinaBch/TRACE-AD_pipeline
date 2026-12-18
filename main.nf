@@ -169,6 +169,19 @@ workflow FIXSTRANDS {
     FIX_STRANDS(INDEX_VCF(vcf), INDEX_PANEL(panelSource(chrom)), chrom, out)
 }
 
+// Once a run has finished successfully -- every check passed and the results copied out --
+// delete the work folder: it holds the participant-level intermediate files (phased
+// genotypes, FLARE's per-haplotype output). A failed or interrupted run keeps it, so that
+// -resume can continue from where it stopped.
+workflow.onComplete {
+    if (workflow.success && !params.help) {
+        def work = file(workflow.workDir)
+        work.deleteDir()
+        log.info(work.exists() ? "Could not delete the work folder: ${work}"
+                               : "Work folder deleted: ${work}")
+    }
+}
+
 workflow {
     if (params.help)                        log.info(helpMessage())
     else if (params.mode == 'run')          RUN()

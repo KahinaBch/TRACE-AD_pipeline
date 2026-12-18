@@ -80,7 +80,9 @@ commands exists on your cluster (e.g. `which sbatch`):
 | `condor_submit` | HTCondor | `condor` |
 | none (laptop, single server) | | `local` |
 
-On SURF Snellius, `-profile snellius` sets both. Queue names, accounts, and other
+On SURF Snellius, `-profile snellius` sets both. If Apptainer cannot start containers there
+("Failed to create user namespace"), use `-profile snellius_modules` instead: it runs the same
+steps with Snellius's own software modules. Queue names, accounts, and other
 cluster-specific settings: see the [wiki](https://github.com/KahinaBch/TRACE-AD_pipeline/wiki/Running-the-pipeline).
 
 ## 5. Results
@@ -109,8 +111,8 @@ written only if you add `--individual_files`, in `individual_level/`. Participan
 numbered 1 to N in the order of your input VCF: participant 5 is the 5th line of
 `bcftools query -l cohort.vcf.gz`. No original ID is in any file, and no key file is written.
 
-**The work folder is deleted** when the run succeeds, since it holds participant-level
-intermediate files.
+**The work folder is deleted** when the run succeeds: it holds the intermediate files
+with participant-level data.
 
 How the PCA and each figure are made: see the [wiki](https://github.com/KahinaBch/TRACE-AD_pipeline/wiki/Results-and-figures).
 

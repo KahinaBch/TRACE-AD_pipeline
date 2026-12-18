@@ -9,13 +9,10 @@
                                          ancestries at the variant (Mixed in detail)
   <cohort>_<protein>.confusion_<variant> local ancestry of each haplotype at the variant
                                          vs global ancestry of its carrier
-  <cohort>_<chr>.map_global              world map: one dot per ancestry, area = its mean
-                                         share of the cohort's global ancestry
-  <cohort>_<protein>.map_local_<variant> world map of the haplotype pairs at the variant:
-                                         dots = same ancestry on both haplotypes, bridges =
-                                         two different ancestries (area / width = % of participants)
-each as .png and .pdf. Map scales are fixed, so maps of different cohorts compare directly.
-FLARE's MID is written MENA.
+each as .png and .pdf. FLARE's MID is written MENA.
+
+(The two ancestry maps, global and local with bridges, are not written yet: the data they
+need is in assets/map/ and in read_global's mean_pct.)
 
 Colours, markers, opacity and layout reproduce the earlier analysis scripts
 (Preliminary_Analysis_PCA/plot_pca_mpl.py, plot_pca_apoe_local_mpl.py,
