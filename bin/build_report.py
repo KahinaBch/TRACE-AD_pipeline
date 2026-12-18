@@ -19,6 +19,8 @@ def main():
     ap.add_argument("--panel", required=True)
     ap.add_argument("--sanity", required=True)
     ap.add_argument("--notes", required=True)
+    ap.add_argument("--tables-notes", required=True)
+    ap.add_argument("--individual-files", action="store_true")
     ap.add_argument("--pca-notes", required=True)
     ap.add_argument("--plots-notes", required=True)
     ap.add_argument("--beagle-log", required=True)
@@ -55,10 +57,18 @@ def main():
         "== target variants (local ancestry file)",
         open(args.notes).read().rstrip(),
         "",
+        "== tables (tables/)",
+        open(args.tables_notes).read().rstrip(),
+        "Counts and percentages only. Counts are exact, small ones included (a cell can be",
+        "1 or 2 participants): check your data-access rules before sharing them.",
+        "",
         "== participant IDs",
         "Replaced by 1..N before phasing, in the order of the input VCF: participant k is the",
         "k-th sample listed by 'bcftools query -l <input>'. No original ID is in the results,",
         "and no key is written.",
+        ("Files with one row per participant (--individual_files): in individual_level/."
+         if args.individual_files else
+         "No file with one row per participant is written (add --individual_files to get them)."),
         "",
         f"== PCA (chr{args.chrom}, this cohort only)",
         *pca_lines,

@@ -9,7 +9,13 @@
                                          ancestries at the variant (Mixed in detail)
   <cohort>_<protein>.confusion_<variant> local ancestry of each haplotype at the variant
                                          vs global ancestry of its carrier
-each as .png and .pdf.
+  <cohort>_<chr>.map_global              world map: one dot per ancestry, area = its mean
+                                         share of the cohort's global ancestry
+  <cohort>_<protein>.map_local_<variant> world map of the haplotype pairs at the variant:
+                                         dots = same ancestry on both haplotypes, bridges =
+                                         two different ancestries (area / width = % of participants)
+each as .png and .pdf. Map scales are fixed, so maps of different cohorts compare directly.
+FLARE's MID is written MENA.
 
 Colours, markers, opacity and layout reproduce the earlier analysis scripts
 (Preliminary_Analysis_PCA/plot_pca_mpl.py, plot_pca_apoe_local_mpl.py,
@@ -33,9 +39,12 @@ from collections import Counter
 
 import matplotlib
 matplotlib.use("Agg")
+import matplotlib.patheffects as pe  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.collections import PolyCollection  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib.patches import FancyArrowPatch  # noqa: E402
 
 # --- styles of the earlier figures -------------------------------------------
 CAT_ORDER = ["AFR", "AMR", "EAS", "EUR", "SAS", "CSA", "MID", "OCE"]
@@ -78,6 +87,11 @@ def cat_style(cat):
     return CAT_STYLE.get(cat, OTHER_STYLE)
 
 
+def show(cat):
+    """Label in the figures: FLARE's MID is written MENA (also inside pairs, e.g. EUR/MENA)."""
+    return "/".join("MENA" if c == "MID" else c for c in cat.split("/"))
+
+
 # --- inputs --------------------------------------------------------------------
 def check_ids(name, ids):
     if ids != [str(k) for k in range(1, len(ids) + 1)]:
@@ -89,11 +103,13 @@ def read_global(path):
     with gzip.open(path, "rt") as fh:
         rows = list(csv.reader(fh, delimiter="\t"))
     ancestries = rows[0][1:]
-    dominant = {}
+    dominant, sums = {}, [0.0] * len(ancestries)
     for r in rows[1:]:
         values = [float(x) for x in r[1:]]
         dominant[r[0]] = ancestries[values.index(max(values))]
-    return [r[0] for r in rows[1:]], ancestries, dominant
+        sums = [s + v / sum(values) for s, v in zip(sums, values)]  # rescaled to sum to 1
+    mean_pct = {a: 100 * s / (len(rows) - 1) for a, s in zip(ancestries, sums)}
+    return [r[0] for r in rows[1:]], ancestries, dominant, mean_pct
 
 
 def read_local(path):
@@ -135,7 +151,7 @@ def pca_figure(pcs, pve, category, order, styles, alpha_of, suptitle, panel, sub
     """category: participant -> category. styles: category -> style dict.
     alpha_of: category -> opacity."""
     counts = Counter(category.values())
-    labels = [c if counts[c] else f"{c} (n=0)" for c in order]
+    labels = [show(c) if counts[c] else f"{show(c)} (n=0)" for c in order]
     # one-row legend as in the earlier figures: widen the figure if the legend needs it
     legend_width = sum(0.5 + 0.075 * len(lab) for lab in labels) + 0.4
     fig, ax = plt.subplots(figsize=(max(7.4, legend_width), 6.9), dpi=200)
@@ -201,9 +217,9 @@ def confusion_figure(pairs, cats, label, args, name):
             ax.text(j, i, text, ha="center", va="center", fontsize=8.3, color=txt_color, linespacing=1.3)
 
     ax.set_xticks(range(n))
-    ax.set_xticklabels(cats, fontsize=9.5, color="#52514e")
+    ax.set_xticklabels([show(c) for c in cats], fontsize=9.5, color="#52514e")
     ax.set_yticks(range(n))
-    ax.set_yticklabels(cats, fontsize=9.5, color="#52514e")
+    ax.set_yticklabels([show(c) for c in cats], fontsize=9.5, color="#52514e")
     ax.xaxis.tick_top()
     ax.xaxis.set_label_position("top")
     ax.set_xlabel(f"Global (chr{args.chrom}) dominant ancestry →", fontsize=9, color="#898781", labelpad=8)
@@ -235,7 +251,7 @@ def main():
     ap.add_argument("--notes", default="plots_notes.tsv")
     args = ap.parse_args()
 
-    g_ids, ancestries, dominant = read_global(args.global_anc)
+    g_ids, ancestries, dominant, mean_pct = read_global(args.global_anc)
     l_ids, labels, local = read_local(args.local)
     p_ids, pcs, pve = read_pcs(args.eigenvec, args.eigenval)
     for name, ids in ((args.global_anc, g_ids), (args.local, l_ids), (args.eigenvec, p_ids)):
@@ -289,7 +305,7 @@ def main():
         other = {p: k for p, k in other.items() if p not in PAIR_STYLE}
         detail = "confusion, local and pair PCA figures"
         if other:
-            detail += "; in Other: " + ", ".join(f"{p} {k}" for p, k in sorted(other.items(), key=lambda x: -x[1]))
+            detail += "; in Other: " + ", ".join(f"{show(p)} {k}" for p, k in sorted(other.items(), key=lambda x: -x[1]))
         notes.append([label, len(pairs), n_na, f"{agree:.1f}", detail])
 
     with open(args.notes, "w", newline="") as fh:

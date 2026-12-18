@@ -20,6 +20,29 @@ process EXTRACT_LOCAL {
     """
 }
 
+// 5b. Cohort-level tables (counts and percentages only): global ancestry, and per
+//     target variant the haplotype ancestry pairs, local vs global agreement, confusion
+//     matrix and alleles by local ancestry. The script checks every total.
+process TABLES {
+    label 'python'
+
+    input:
+    path global_anc
+    path local_table
+    path targets
+    val chrom
+
+    output:
+    path '*.tsv',             emit: tables
+    path 'tables_notes.tsv',  emit: notes
+
+    script:
+    """
+    summarise_ancestry.py --global ${global_anc} --local ${local_table} --targets ${targets} \\
+      --cohort ${params.cohort} --protein ${params.protein} --chrom ${chrom} --notes tables_notes.tsv
+    """
+}
+
 // 6. PCA of the cohort on its own phased chromosome, to check its structure:
 //    MAF >= pca_maf, LD pruning (window 50 SNPs, step 5, r2 < 0.2), top n_pcs PCs
 //    (same steps as the earlier Preliminary_Analysis_PCA/run_pca.job).
@@ -84,6 +107,7 @@ process REPORT {
     input:
     path sanity
     path notes
+    path tables_notes
     path pca_notes
     path plots_notes
     path beagle_log
@@ -98,7 +122,8 @@ process REPORT {
     """
     build_report.py --cohort ${params.cohort} --protein ${params.protein} --chrom ${chrom} \\
       --input '${params.vcf}' --panel '${panel_name}' --sanity ${sanity} --notes ${notes} \\
-      --pca-notes ${pca_notes} --plots-notes ${plots_notes} \\
+      --tables-notes ${tables_notes} --pca-notes ${pca_notes} --plots-notes ${plots_notes} \\
+      ${params.individual_files ? '--individual-files' : ''} \\
       --beagle-log ${beagle_log} --flare-log ${flare_log} \\
       --pipeline-version '${workflow.commitId ?: 'local copy'}' --out run_report.txt
     """
