@@ -77,7 +77,8 @@ ${proteins}
     Profiles (-profile, comma-separated):
       where steps run    slurm | pbspro | pbs | sge | lsf | condor | local
       container engine   apptainer | singularity | docker
-      ready-made         snellius (SURF Snellius) | test (installation test)
+      ready-made         snellius (SURF Snellius) | snellius_modules (Snellius, software
+                         modules instead of containers) | test (installation test)
     """.stripIndent()
 }
 
