@@ -1,8 +1,11 @@
 # TRACE-AD local ancestry pipeline
 
 Estimates the **global ancestry** of a cohort's participants and their **local ancestry
-at a protein's risk variants** (APOE, TREM2), with FLARE and the gnomAD HGDP + 1000 Genomes
+at the APOE risk variants**, with FLARE and the gnomAD HGDP + 1000 Genomes
 reference panel, and reports them as cohort-level tables and figures.
+
+This page covers the **APOE** run, the one cohorts are asked for now; the pipeline can also
+do TREM2 and other proteins.
 
 All parameters, cluster settings, adding a protein, GRCh37 input: **[the wiki](https://github.com/KahinaBch/TRACE-AD_pipeline/wiki)**. Options: `--help`.
 
@@ -44,7 +47,7 @@ Your cohort must be **one VCF file** that is:
 - [x] compressed with `bgzip` (ends in `.vcf.gz`)
 - [x] on genome build **GRCh38** (hg38)
 - [x] with genotypes (a `GT` field), one column per participant
-- [x] containing the protein's chromosome: **chr19 for APOE, chr6 for TREM2**
+- [x] containing **chr19** (where APOE is)
 
 Phased or not, imputed or not, one chromosome or the whole genome: all fine.
 The pipeline checks all of this before starting and tells you what to fix.
@@ -53,20 +56,16 @@ The pipeline checks all of this before starting and tells you what to fix.
 
 ```
 ./nextflow run KahinaBch/TRACE-AD_pipeline -r main -profile slurm,apptainer \
-    --vcf cohort.vcf.gz --cohort ADNI --protein TREM2
+    --vcf cohort.vcf.gz --cohort ADNI --protein APOE
 ```
 
 Replace the values after:
 - `--vcf`: the path to your VCF file
 - `--cohort`: a short name for your cohort, e.g. `ADNI` (your choice; it is only used to name the results)
-- `--protein`: one of
+- `--protein`: `APOE`, which uses the variants rs429358 and rs7412 on chr19
 
-  | `--protein` | Chromosome | Target variants |
-  |---|---|---|
-  | `APOE` | chr19 | rs429358, rs7412 |
-  | `TREM2` | chr6 | R47H (rs75932628), R62H (rs143332484) |
-
-  To add a protein, see the [wiki](https://github.com/KahinaBch/TRACE-AD_pipeline/wiki/Adding-a-protein).
+  Other proteins (`TREM2` on chr6), and how to add one, are in the
+  [wiki](https://github.com/KahinaBch/TRACE-AD_pipeline/wiki/Adding-a-protein).
 
 `-profile` takes two names: **your cluster's scheduler**, then **your container engine**
 (`apptainer`, `singularity` or `docker`). To find your scheduler, check which of these
@@ -89,35 +88,35 @@ Queue names, accounts and other cluster-specific settings: see the
 
 ## 5. Results
 
-`results_ADNI_TREM2/` holds **counts, percentages and figures only**: no file has one row
+`results_ADNI_APOE/` holds **counts, percentages and figures only**: no file has one row
 per participant.
 
 ```
-results_ADNI_TREM2/
-├── tables/              the tables below (.tsv)
-├── figures/             the figures below (.png and .pdf)
-├── ADNI_6_flare.model   FLARE model parameters
-├── ADNI_6_pca.eigenval  eigenvalues of the cohort's PCA on chr6 (10 PCs)
-├── sanity_report.txt    what was checked in your input file
-└── run_report.txt       tool versions, how each variant was resolved, PCA and agreement summary
+results_ADNI_APOE/
+├── tables/               the tables below (.tsv)
+├── figures/              the figures below (.png and .pdf)
+├── ADNI_19_flare.model   FLARE model parameters
+├── ADNI_19_pca.eigenval  eigenvalues of the cohort's PCA on chr19 (10 PCs)
+├── sanity_report.txt     what was checked in your input file
+└── run_report.txt        tool versions, how each variant was resolved, PCA and agreement summary
 ```
 
-**Tables**, in `tables/`. There is one set per target variant, so `<variant>` is `R47H` and
-`R62H` for TREM2, `rs429358` and `rs7412` for APOE:
+**Tables**, in `tables/`. There is one set per target variant, so for APOE `<variant>` is
+`rs429358` and `rs7412`:
 
 | Table | Content |
 |---|---|
-| `ADNI_6.global_ancestry.tsv` | one row per ancestry: participants whose dominant global ancestry it is (n, %), and its share of everyone's global ancestry (mean, SD, median, min, max %, person-equivalents adding up to N) |
-| `ADNI_TREM2.local_pairs_<variant>.tsv` | every possible pair of haplotype ancestries at the variant (EUR/EUR, EUR/MENA, AFR/AMR…), zeros included: n and % of participants |
-| `ADNI_TREM2.agreement_<variant>.tsv` | local vs global ancestry: both haplotypes agree, one differs, both differ, at least one differs (n, %); for all participants, then by dominant global ancestry |
-| `ADNI_TREM2.confusion_<variant>.tsv` | haplotype counts: local ancestry against the global ancestry of the participant carrying it |
-| `ADNI_TREM2.allele_by_local_ancestry_<variant>.tsv` | haplotypes carrying each allele of the variant, by local ancestry, and the allele frequency per ancestry |
+| `ADNI_19.global_ancestry.tsv` | one row per ancestry: participants whose dominant global ancestry it is (n, %), and its share of everyone's global ancestry (mean, SD, median, min, max %, person-equivalents adding up to N) |
+| `ADNI_APOE.local_pairs_<variant>.tsv` | every possible pair of haplotype ancestries at the variant (EUR/EUR, EUR/MENA, AFR/AMR…), zeros included: n and % of participants |
+| `ADNI_APOE.agreement_<variant>.tsv` | local vs global ancestry: both haplotypes agree, one differs, both differ, at least one differs (n, %); for all participants, then by dominant global ancestry |
+| `ADNI_APOE.confusion_<variant>.tsv` | haplotype counts: local ancestry against the global ancestry of the participant carrying it |
+| `ADNI_APOE.allele_by_local_ancestry_<variant>.tsv` | haplotypes carrying each allele of the variant, by local ancestry, and the allele frequency per ancestry |
 
 **Figures**, in `figures/`, each as `.png` and `.pdf`: the PCA coloured by global ancestry,
 and per variant the PCA coloured by local ancestry, the PCA coloured by the pair of
 haplotype ancestries, and the local vs global confusion matrix.
 
-Global ancestry is averaged over chr6 only (the protein's chromosome). MID (the reference
+Global ancestry is averaged over chr19 only (the protein's chromosome). MID (the reference
 panel's Middle East and North Africa group) is written **MENA**. Counts are exact, small ones
 included: check your data-access rules before sharing them.
 
@@ -136,7 +135,7 @@ How the PCA and each figure are made: see the [wiki](https://github.com/KahinaBc
 It prints the reason and what to do. The three common cases:
 
 - **Wrong input format**: the file is not a bgzipped VCF, has no genotypes (`GT`), or lacks
-  the protein's chromosome.
+  chr19.
   - VCF compressed with plain `gzip`, or not compressed: recompress it with `bgzip`:
     ```
     gunzip -c cohort.vcf.gz | bgzip -c > cohort.bgz.vcf.gz     # was gzip-compressed
@@ -157,5 +156,5 @@ An interrupted or failed run keeps its work folder and continues where it stoppe
 Example:
 ```
 ./nextflow run KahinaBch/TRACE-AD_pipeline -r main -profile slurm,apptainer \
-    --vcf cohort.vcf.gz --cohort ADNI --protein TREM2 -resume
+    --vcf cohort.vcf.gz --cohort ADNI --protein APOE -resume
 ```
