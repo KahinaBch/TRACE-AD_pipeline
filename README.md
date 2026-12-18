@@ -1,8 +1,8 @@
 # TRACE-AD local ancestry pipeline
 
-Gives each participant of a cohort their **global ancestry** and their **local
-ancestry at a protein's risk variants** (APOE, TREM2), with FLARE and the gnomAD
-HGDP + 1000 Genomes reference panel.
+Estimates the **global ancestry** of a cohort's participants and their **local ancestry
+at a protein's risk variants** (APOE, TREM2), with FLARE and the gnomAD HGDP + 1000 Genomes
+reference panel, and reports them as cohort-level tables and figures.
 
 All parameters, cluster settings, adding a protein, GRCh37 input: **[the wiki](https://github.com/KahinaBch/TRACE-AD_pipeline/wiki)**. Options: `--help`.
 
@@ -21,9 +21,10 @@ curl -s https://get.nextflow.io | bash
 ./nextflow run KahinaBch/TRACE-AD_pipeline -r main -profile test,apptainer
 ```
 
-Use `test,singularity` or `test,docker` depending on you container engine. 
-It takes a few minutes on built-in synthetic data. **It works if** it finishes without error and
-`pipeline_test/results_TEST_APOE/` contains 7 files and a `figures/` folder with 14 figures (see results Section).
+Use `test,singularity` or `test,docker` depending on your container engine, or
+`test,snellius` on SURF Snellius. It takes a few minutes on built-in synthetic data.
+**It works if** it finishes without error and `pipeline_test/results_TEST_APOE/` contains
+4 files, a `tables/` folder with 9 tables and a `figures/` folder with 14 figures (see section 5).
 
 To find your container engine, check which of these commands works on the machine where
 you run the pipeline, and use the first one that does:
@@ -79,30 +80,58 @@ commands exists on your cluster (e.g. `which sbatch`):
 | `condor_submit` | HTCondor | `condor` |
 | none (laptop, single server) | | `local` |
 
-On SURF Snellius, `-profile snellius` sets both. Queue names, accounts, and other
-cluster-specific settings: see the [wiki](https://github.com/KahinaBch/TRACE-AD_pipeline/wiki/Running-the-pipeline).
+**On SURF Snellius**, `-profile snellius` sets both. If Apptainer cannot start containers
+there ("Failed to create user namespace"), use `-profile snellius_modules` instead: the same
+steps, run with Snellius's own software modules.
+
+Queue names, accounts and other cluster-specific settings: see the
+[wiki](https://github.com/KahinaBch/TRACE-AD_pipeline/wiki/Running-the-pipeline).
 
 ## 5. Results
 
-In `results_ADNI_TREM2/`:
+`results_ADNI_TREM2/` holds **counts, percentages and figures only**: no file has one row
+per participant.
 
-| File | Content |
+```
+results_ADNI_TREM2/
+├── tables/              the tables below (.tsv)
+├── figures/             the figures below (.png and .pdf)
+├── ADNI_6_flare.model   FLARE model parameters
+├── ADNI_6_pca.eigenval  eigenvalues of the cohort's PCA on chr6 (10 PCs)
+├── sanity_report.txt    what was checked in your input file
+└── run_report.txt       tool versions, how each variant was resolved, PCA and agreement summary
+```
+
+**Tables**, in `tables/`. There is one set per target variant, so `<variant>` is `R47H` and
+`R62H` for TREM2, `rs429358` and `rs7412` for APOE:
+
+| Table | Content |
 |---|---|
-| `ADNI_6_flare.global.anc.gz` | global ancestry of each participant (proportion per region, averaged over chr6 only) |
-| `ADNI_TREM2.local_ancestry.tsv` | for each participant and each variant: the allele and local ancestry of both haplotypes |
-| `ADNI_6_flare.model` | FLARE model parameters |
-| `ADNI_6_pca.eigenvec`, `ADNI_6_pca.eigenval` | PCA of the cohort on chr6 (10 PCs) |
-| `figures/` | for each variant: local vs global ancestry confusion matrix, PCA coloured by local ancestry (Mixed = different ancestry on the two haplotypes), and PCA coloured by the pair of haplotype ancestries (Mixed in detail: AFR/EUR, AMR/EUR, …); PCA coloured by global ancestry (`.png` and `.pdf`) |
-| `sanity_report.txt`, `run_report.txt` | input checks, versions, notes on each variant, PCA and agreement summary |
+| `ADNI_6.global_ancestry.tsv` | one row per ancestry: participants whose dominant global ancestry it is (n, %), and its share of everyone's global ancestry (mean, SD, median, min, max %, person-equivalents adding up to N) |
+| `ADNI_TREM2.local_pairs_<variant>.tsv` | every possible pair of haplotype ancestries at the variant (EUR/EUR, EUR/MENA, AFR/AMR…), zeros included: n and % of participants |
+| `ADNI_TREM2.agreement_<variant>.tsv` | local vs global ancestry: both haplotypes agree, one differs, both differ, at least one differs (n, %); for all participants, then by dominant global ancestry |
+| `ADNI_TREM2.confusion_<variant>.tsv` | haplotype counts: local ancestry against the global ancestry of the participant carrying it |
+| `ADNI_TREM2.allele_by_local_ancestry_<variant>.tsv` | haplotypes carrying each allele of the variant, by local ancestry, and the allele frequency per ancestry |
 
-**Participant IDs are not in the results.** Participants are numbered 1 to N in the order
-of your input VCF, the same numbers in every file. To link a number back to your own IDs,
-list the samples of your input: participant 5 is the 5th line of `bcftools query -l cohort.vcf.gz`.
-No key file is written.
+**Figures**, in `figures/`, each as `.png` and `.pdf`: the PCA coloured by global ancestry,
+and per variant the PCA coloured by local ancestry, the PCA coloured by the pair of
+haplotype ancestries, and the local vs global confusion matrix.
+
+Global ancestry is averaged over chr6 only (the protein's chromosome). MID (the reference
+panel's Middle East and North Africa group) is written **MENA**. Counts are exact, small ones
+included: check your data-access rules before sharing them.
+
+**Files with one row per participant** (global and local ancestry, PCA coordinates) are
+written only if you add `--individual_files`, in `individual_level/`. Participants are then
+numbered 1 to N in the order of your input VCF: participant 5 is the 5th line of
+`bcftools query -l cohort.vcf.gz`. No original ID is in any file, and no key file is written.
+
+**The work folder is deleted** when the run succeeds: it holds the intermediate files
+with participant-level data.
 
 How the PCA and each figure are made: see the [wiki](https://github.com/KahinaBch/TRACE-AD_pipeline/wiki/Results-and-figures).
 
-## Additionally: If the pipeline stops
+## If the pipeline stops
 
 It prints the reason and what to do. The three common cases:
 
@@ -123,8 +152,9 @@ It prints the reason and what to do. The three common cases:
   re-run step 4 with the fixed file it creates.
 - **Input is GRCh37**: convert it to GRCh38 first ([wiki: Input on GRCh37](https://github.com/KahinaBch/TRACE-AD_pipeline/wiki/Input-on-GRCh37)).
 
-An interrupted run continues where it stopped if you add `-resume` to the same command.
-Example: 
+An interrupted or failed run keeps its work folder and continues where it stopped if you add
+`-resume` to the same command (a run that succeeded has deleted it, and starts again from the beginning).
+Example:
 ```
 ./nextflow run KahinaBch/TRACE-AD_pipeline -r main -profile slurm,apptainer \
     --vcf cohort.vcf.gz --cohort ADNI --protein TREM2 -resume

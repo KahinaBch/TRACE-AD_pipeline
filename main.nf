@@ -3,9 +3,11 @@
  * TRACE-AD local ancestry pipeline (FLARE)
  *
  *   nextflow run . --vcf cohort.vcf.gz --cohort ADNI --protein TREM2 -profile snellius
- *     -> results_ADNI_TREM2/  global ancestry, local ancestry at the protein's
- *                             variants, FLARE model, PCA, figures, run report
- *                             (participants numbered 1..N in input VCF order)
+ *     -> results_ADNI_TREM2/  tables and figures of global ancestry and of local
+ *                             ancestry at the protein's variants (counts and
+ *                             percentages only), FLARE model, PCA eigenvalues,
+ *                             run report; files with one row per participant only
+ *                             with --individual_files (numbered 1..N, input VCF order)
  * Helpers:
  *   --mode plink_to_vcf --bfile path/to/prefix [--chrom 6] [--out name]
  *   --mode fix_strands  --vcf cohort.vcf.gz --protein TREM2 [--out name.vcf.gz]
@@ -14,7 +16,7 @@
 include { INDEX_VCF; INDEX_VCF as INDEX_EXPORT; SANITY_CHECK } from './modules/checks'
 include { INDEX_PANEL }                                        from './modules/references'
 include { PREPARE; PSEUDONYMISE; PHASE; CHECK_PHASED; FLARE }  from './modules/ancestry'
-include { EXTRACT_LOCAL; PCA; PLOTS; REPORT }                  from './modules/results'
+include { EXTRACT_LOCAL; TABLES; PCA; PLOTS; REPORT }          from './modules/results'
 include { PLINK_TO_VCF; FIX_STRANDS }                          from './modules/helpers'
 
 def helpMessage() {
@@ -40,23 +42,24 @@ def helpMessage() {
       --protein   one of (assets/targets.csv):
 ${proteins}
 
-    Output: <outdir>/results_<cohort>_<protein>/
-      Participants are numbered 1..N in the order of the input VCF (participant k =
-      k-th sample of 'bcftools query -l'); no original ID is written anywhere.
-      <cohort>_<chr>_flare.global.anc.gz      global ancestry per participant (FLARE)
-      <cohort>_<protein>.local_ancestry.tsv   one row per participant: allele and local
-                                              ancestry of each haplotype at each target variant
+    Output: <outdir>/results_<cohort>_<protein>/  (counts, percentages and figures only)
+      tables/    global ancestry (dominant ancestry: n, %; each ancestry's share: mean,
+                 SD, median, range, person-equivalents); per variant: every pair of
+                 haplotype ancestries, local vs global agreement (all, and by global
+                 ancestry), confusion matrix, alleles by local ancestry (.tsv)
+      figures/   PCA coloured by global ancestry; per variant: PCA coloured by local
+                 ancestry and by haplotype-ancestry pair, confusion matrix (.png, .pdf)
       <cohort>_<chr>_flare.model              FLARE model parameters
-      <cohort>_<chr>_pca.eigenvec/.eigenval   PCA of the cohort on this chromosome
-      figures/                                per variant: confusion matrix local vs global
-                                              ancestry, PCA coloured by local ancestry and by
-                                              haplotype-ancestry pair; PCA coloured by global
-                                              ancestry (.png and .pdf)
+      <cohort>_<chr>_pca.eigenval             PCA eigenvalues
       sanity_report.txt, run_report.txt       input checks, versions, how each variant was resolved
+      The work folder is deleted when the run succeeds (it holds participant-level files).
 
     Optional:
       --outdir DIR              where results_<cohort>_<protein>/ is written (default: .)
       --ref_dir DIR             cache for the phased reference panel (default: ./trace_ad_references)
+      --individual_files        also write the files with one row per participant (global and
+                                local ancestry, PCA coordinates; numbered 1..N in the order of
+                                the input VCF, no original ID) in individual_level/
       --ignore_flips            continue even if the sanity check finds strand flips
       --n_pcs N                 principal components computed (default: ${params.n_pcs})
       --pca_maf X               minimum allele frequency of SNPs in the PCA (default: ${params.pca_maf})
@@ -74,7 +77,8 @@ ${proteins}
     Profiles (-profile, comma-separated):
       where steps run    slurm | pbspro | pbs | sge | lsf | condor | local
       container engine   apptainer | singularity | docker
-      ready-made         snellius (SURF Snellius) | test (installation test)
+      ready-made         snellius (SURF Snellius) | snellius_modules (Snellius, software
+                         modules instead of containers) | test (installation test)
     """.stripIndent()
 }
 
@@ -142,9 +146,10 @@ workflow RUN {
     CHECK_PHASED(PHASE.out.vcf, chrom)
     FLARE(CHECK_PHASED.out, file(params.sample_map), gmap, file(params.flare_jar), prefix)
     EXTRACT_LOCAL(CHECK_PHASED.out, FLARE.out.anc, targets, chrom)
+    TABLES(FLARE.out.global, EXTRACT_LOCAL.out.table, targets, chrom)
     PCA(CHECK_PHASED.out, prefix)
     PLOTS(FLARE.out.global, EXTRACT_LOCAL.out.table, PCA.out.pcs, chrom)
-    REPORT(sanity, EXTRACT_LOCAL.out.notes, PCA.out.notes, PLOTS.out.notes,
+    REPORT(sanity, EXTRACT_LOCAL.out.notes, TABLES.out.notes, PCA.out.notes, PLOTS.out.notes,
            PHASE.out.log, FLARE.out.log, chrom, source.name)
 }
 
@@ -162,6 +167,19 @@ workflow FIXSTRANDS {
     def vcf   = file(params.vcf, checkIfExists: true)
     def out   = params.out ?: "${vcf.simpleName}.chr${chrom}.fixed.vcf.gz"
     FIX_STRANDS(INDEX_VCF(vcf), INDEX_PANEL(panelSource(chrom)), chrom, out)
+}
+
+// Once a run has finished successfully -- every check passed and the results copied out --
+// delete the work folder: it holds the participant-level intermediate files (phased
+// genotypes, FLARE's per-haplotype output). A failed or interrupted run keeps it, so that
+// -resume can continue from where it stopped.
+workflow.onComplete {
+    if (workflow.success && !params.help) {
+        def work = file(workflow.workDir)
+        work.deleteDir()
+        log.info(work.exists() ? "Could not delete the work folder: ${work}"
+                               : "Work folder deleted: ${work}")
+    }
 }
 
 workflow {
