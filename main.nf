@@ -60,7 +60,8 @@ ${proteins}
       --ignore_flips            continue even if the sanity check finds strand flips
       --n_pcs N                 principal components computed (default: ${params.n_pcs})
       --pca_maf X               minimum allele frequency of SNPs in the PCA (default: ${params.pca_maf})
-      --threads N               CPUs for phasing, FLARE and PCA (default: ${params.threads})
+      --threads N               CPUs for FLARE and PCA (default: ${params.threads}); phasing
+                                always runs on 1 thread, so that results are reproducible
       --beagle_mem_gb N / --flare_mem_gb N   Java memory (default: ${params.beagle_mem_gb} / ${params.flare_mem_gb})
       --flare_jar / --beagle_jar PATH        use a local jar instead of downloading it
 

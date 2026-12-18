@@ -47,6 +47,8 @@ process PSEUDONYMISE {
 
 // 2. Phase the cohort against the reference subset with Beagle 5.2
 //    (same java command as the former sample_preparation/phasing_flare.sh).
+//    Always on 1 thread: with several threads Beagle's phasing, and so the
+//    ancestry results, differ from run to run on the same input.
 process PHASE {
     label 'java'
 
@@ -67,7 +69,7 @@ process PHASE {
          gt=${query} \\
          map=${genetic_map} \\
          out=${prefix}_phased \\
-         nthreads=1    # test for reproducibility
+         nthreads=1
     """
 }
 
